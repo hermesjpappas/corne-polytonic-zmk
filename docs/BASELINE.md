@@ -1,0 +1,3 @@
+# Baseline provenance
+
+Copied Corne-specific board files, configuration, and module metadata from [zmk-config commit 5fc8080383722beefdc61aeb01742c8499e3f678](https://github.com/hermesjpappas/zmk-config/commit/5fc8080383722beefdc61aeb01742c8499e3f678). Keymap is unchanged. Other keyboard models were omitted; the build matrix is restricted to Corne left/right and settings-reset artifacts. ZMK remains pinned to v0.3. CI build is not equivalent to physical validation. Do not flash settings-reset artifacts during normal updates: they erase settings. Preserve any live ZMK Studio changes separately before flashing; the repository may not reflect them.
