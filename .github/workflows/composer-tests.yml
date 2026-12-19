@@ -1,0 +1,12 @@
+name: Composer unit tests
+on: [push, pull_request, workflow_dispatch]
+jobs:
+  portable:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          cc -std=c99 -Wall -Wextra -Werror -pedantic prototype/test_compose.c -o /tmp/test_compose
+          /tmp/test_compose
+          cc -std=c99 -Wall -Wextra -Werror -pedantic prototype/test_native.c -o /tmp/test_native
+          /tmp/test_native

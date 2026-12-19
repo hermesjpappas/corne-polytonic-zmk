@@ -1,0 +1,6 @@
+description: Experimental Greek prefix composer key or control
+compatible: "corne,behavior-polytonic"
+include: one_param.yaml
+properties:
+  control:
+    type: boolean

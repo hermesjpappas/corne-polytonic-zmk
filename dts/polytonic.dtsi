@@ -1,0 +1,15 @@
+/ {
+    behaviors {
+        polykey: polytonic_key {
+            compatible = "corne,behavior-polytonic";
+            #binding-cells = <1>;
+            display-name = "Polytonic key";
+        };
+        polyctl: polytonic_control {
+            compatible = "corne,behavior-polytonic";
+            #binding-cells = <1>;
+            display-name = "Polytonic control";
+            control;
+        };
+    };
+};
