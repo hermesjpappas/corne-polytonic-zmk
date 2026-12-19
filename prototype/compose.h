@@ -55,6 +55,11 @@ static inline struct poly_output poly_commit(struct poly_state *s, char key, boo
     if (upper && (marks & POLY_DIA) && (marks & (POLY_ACUTE | POLY_GRAVE | POLY_CIRC))) valid = false;
     if (upper && (marks & POLY_SUB) && (marks & (POLY_ACUTE | POLY_GRAVE | POLY_CIRC)) &&
         !(marks & (POLY_SMOOTH | POLY_ROUGH))) valid = false;
+    /* Apple's desktop native state table returned U+1F6C instead of U+1F6A
+     * for this exact case; no alternate dead-key path was found. Until the
+     * mobile layout is checked, fail closed rather than emit the wrong accent. */
+    if (s->profile == POLY_APPLE && upper && key == 'v' && marks == (POLY_SMOOTH | POLY_GRAVE))
+        valid = false;
     return (struct poly_output){valid ? POLY_COMPOSE : POLY_REJECT, valid ? marks : 0};
 }
 #endif

@@ -37,6 +37,8 @@ int main(void) {
         poly_mark_key(&s, POLY_ROUGH); assert(poly_commit(&s, 'R', true).result == POLY_COMPOSE); ++checks;
         poly_mark_key(&s, POLY_SMOOTH); assert(poly_commit(&s, 'R', true).result == POLY_REJECT); ++checks;
         poly_mark_key(&s, POLY_ACUTE); assert(poly_commit(&s, 'b', false).result == POLY_REJECT); ++checks;
+        poly_mark_key(&s, POLY_SMOOTH); poly_mark_key(&s, POLY_GRAVE);
+        assert(poly_commit(&s,'v',true).result == (profile == POLY_APPLE ? POLY_REJECT : POLY_COMPOSE)); ++checks;
         poly_mark_key(&s, POLY_SUB); poly_cancel(&s); assert(s.pending == 0); ++checks;
         poly_mark_key(&s, POLY_ROUGH); poly_select(&s, POLY_PASSTHROUGH); assert(s.pending == 0); ++checks;
     }

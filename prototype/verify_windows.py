@@ -101,7 +101,8 @@ def main():
     print(f"Native Windows Greek Polytonic: {len(planned)} cases passed")
     n, first = key(poly, ord("Q"))
     _, second = key(poly, 0x20)
-    print(f"Native Greek question mark candidate Q then Space: {ascii(first + second)}, dead={n}")
+    assert n < 0 and first + second == ";"
+    print("Native Greek question mark Q then Space passed")
     clear(poly)
 
 if __name__ == "__main__":

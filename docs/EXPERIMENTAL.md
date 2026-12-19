@@ -22,7 +22,10 @@ non-Shift modifier is held, the punctuation is not intercepted. Normal Greek on
 a personal native polytonic layout still uses the ordinary acute position.
 In active polytonic mode some native shifted punctuation is intentionally
 repurposed. Keep the existing symbol-layer mark keys as alternative controls,
-not a requirement. Host-native punctuation behavior still needs device testing.
+not a requirement. Windows's native polytonic layout needs Q followed by Space for the Greek
+question mark (verified through the actual native API); Apple desktop uses Q
+alone. The composer does not rewrite these punctuation sequences. Shifted
+punctuation and typing rollover still need physical testing.
 
 Type individual marks in any order, then the vowel. Release Shift before a
 lowercase vowel. Repeat a mark to toggle it off or press another of the same
@@ -49,7 +52,13 @@ then against the native Windows keyboard API on a Windows runner. The latter is
 not a USB/BLE or application integration test. The additional desktop macOS
 job translates every Apple plan using Carbon's UCKeyTranslate and compares to
 the same independently derived Unicode repertoire. Neither desktop test can
-establish iPadOS/iOS support. No physical tests have been run.
+establish iPadOS/iOS support. On desktop macOS the native translator returned
+U+1F6C (Ὤ) instead of U+1F6A (Ὢ) for uppercase omega with smooth breathing
+and grave. The diagnostic explored 63 native dead-key states without finding
+a correct alternative. Apple profile deliberately rejects this one combination
+and sends the plain letter instead, pending mobile verification. The remaining
+208 Apple combinations must pass native CI; Windows retains all 209.
+No physical tests have been run.
 
 Layout design references:
 - https://www.homermultitext.org/editors/docs/vm/greek/
