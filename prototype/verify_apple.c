@@ -63,6 +63,43 @@ static OSStatus translate(const UCKeyboardLayout *layout, int vk, unsigned mods,
     return UCKeyTranslate(layout, (UInt16)vk, kUCKeyActionDown, macmods, 40,
                           0, state, 32, n, text);
 }
+/* Search dead-key state transitions for the one failing desktop mapping;
+ * no actual keystrokes or application input are generated. */
+static void find_omega_alternative(const UCKeyboardLayout *layout) {
+    struct node { UInt32 state; unsigned len; int vk[3]; unsigned mods[3]; };
+    struct node queue[4096] = {{0}};
+    unsigned head = 0, tail = 1;
+    const unsigned mods[] = {0, PN_SHIFT, PN_ALTGR, PN_SHIFT | PN_ALTGR};
+    while (head < tail) {
+        struct node now = queue[head++];
+        UInt32 endstate = now.state;
+        UniChar text[32] = {0};
+        UniCharCount n = 0;
+        if (now.len && !translate(layout, kVK_ANSI_V, PN_SHIFT, &endstate, text, &n) &&
+            n == 1 && text[0] == 0x1f6a) {
+            fprintf(stderr, "Found alternative for U+1F6A:");
+            for (unsigned i = 0; i < now.len; ++i)
+                fprintf(stderr, " vk=%d mods=%u", now.vk[i], now.mods[i]);
+            fputc('\n', stderr);
+            return;
+        }
+        if (now.len >= 3) continue;
+        for (int vk = 0; vk < 128; ++vk)
+            for (unsigned j = 0; j < sizeof(mods)/sizeof(mods[0]); ++j) {
+                struct node next = now;
+                if (translate(layout, vk, mods[j], &next.state, text, &n) ||
+                    n || !next.state) continue;
+                bool seen = false;
+                for (unsigned i = 0; i < tail; ++i)
+                    if (queue[i].state == next.state) { seen = true; break; }
+                if (seen || tail >= sizeof(queue)/sizeof(queue[0])) continue;
+                next.vk[next.len] = vk;
+                next.mods[next.len++] = mods[j];
+                queue[tail++] = next;
+            }
+    }
+    fprintf(stderr, "No alternate U+1F6A native dead-key sequence found (%u states)\n", tail);
+}
 int main(void) {
     CFArrayRef list = TISCreateInputSourceList(NULL, true);
     if (!list) { fputs("Cannot enumerate macOS input layouts\n", stderr); return 1; }
@@ -100,6 +137,19 @@ int main(void) {
                 putchar('\n');
                 ++count;
             }
+    find_omega_alternative(layout);
+    UInt32 punctuation_state = 0;
+    UniChar punctuation[32] = {0};
+    UniCharCount punctuation_n = 0;
+    if (!translate(layout, kVK_ANSI_Q, 0, &punctuation_state, punctuation, &punctuation_n)) {
+        fprintf(stderr, "Q output:");
+        for (UniCharCount j = 0; j < punctuation_n; ++j) fprintf(stderr, " %04x", punctuation[j]);
+        if (!translate(layout, kVK_Space, 0, &punctuation_state, punctuation, &punctuation_n)) {
+            fprintf(stderr, "; following Space output:");
+            for (UniCharCount j = 0; j < punctuation_n; ++j) fprintf(stderr, " %04x", punctuation[j]);
+        }
+        fputc('\n', stderr);
+    }
     CFRelease(list);
     fprintf(stderr, "Translated %u planner cases on desktop macOS\n", count);
     return 0;

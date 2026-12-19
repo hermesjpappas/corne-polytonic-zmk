@@ -99,6 +99,10 @@ def main():
         print("\n".join(errors))
         raise AssertionError(f"{len(errors)} mismatches out of {len(planned)}")
     print(f"Native Windows Greek Polytonic: {len(planned)} cases passed")
+    n, first = key(poly, ord("Q"))
+    _, second = key(poly, 0x20)
+    print(f"Native Greek question mark candidate Q then Space: {ascii(first + second)}, dead={n}")
+    clear(poly)
 
 if __name__ == "__main__":
     main()
