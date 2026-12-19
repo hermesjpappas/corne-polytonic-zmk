@@ -29,3 +29,11 @@ jobs:
         with:
           name: windows-plans
       - run: python prototype/verify_windows.py windows-plans.csv
+  native-macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          clang -std=c99 -Wall -Wextra prototype/verify_apple.c -framework Carbon -o /tmp/verify_apple
+          /tmp/verify_apple > apple-results.csv
+          python3 prototype/verify_apple.py apple-results.csv

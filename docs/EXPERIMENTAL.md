@@ -46,7 +46,10 @@ Sources:
 CI compiles the portable tests and the firmware separately. The portable
 Windows planner is checked against the Unicode precomposed Greek repertoire,
 then against the native Windows keyboard API on a Windows runner. The latter is
-not a USB/BLE or application integration test. No physical tests have been run.
+not a USB/BLE or application integration test. The additional desktop macOS
+job translates every Apple plan using Carbon's UCKeyTranslate and compares to
+the same independently derived Unicode repertoire. Neither desktop test can
+establish iPadOS/iOS support. No physical tests have been run.
 
 Layout design references:
 - https://www.homermultitext.org/editors/docs/vm/greek/
