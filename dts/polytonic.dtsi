@@ -5,6 +5,12 @@
             #binding-cells = <1>;
             display-name = "Polytonic key";
         };
+        polysym: polytonic_symbol {
+            compatible = "corne,behavior-polytonic";
+            #binding-cells = <1>;
+            display-name = "Polytonic base symbol";
+            symbol;
+        };
         polyctl: polytonic_control {
             compatible = "corne,behavior-polytonic";
             #binding-cells = <1>;

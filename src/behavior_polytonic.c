@@ -16,10 +16,11 @@
 #include "../prototype/native.h"
 
 #if DT_HAS_COMPAT_STATUS_OKAY(DT_DRV_COMPAT)
-struct poly_cfg { bool control; };
+struct poly_cfg { bool control; bool symbol; };
+static struct poly_symbol_latch symbol_latch;
 static struct poly_state state;
 static int64_t last_mark;
-#define SHIFT_BITS 0x22u
+#define SHIFT_BITS POLY_SHIFT_MODS
 #define KEYBOARD_PAGE 0x07u
 #define MAX_PENDING_MS 5000
 
@@ -64,6 +65,12 @@ static int on_press(struct zmk_behavior_binding *binding, struct zmk_behavior_bi
     expire();
     struct zmk_keycode_state_changed key =
         zmk_keycode_state_changed_from_encoded(encoded, true, event.timestamp);
+    if (cfg->symbol && key.usage_page == KEYBOARD_PAGE &&
+        !key.implicit_modifiers && !key.explicit_modifiers &&
+        poly_symbol_press(&symbol_latch, &state, key.keycode, zmk_hid_get_explicit_mods())) {
+        last_mark = k_uptime_get();
+        return ZMK_BEHAVIOR_OPAQUE;
+    }
     if (!state.pending || state.profile == POLY_PASSTHROUGH)
         return raise_zmk_keycode_state_changed(key);
 
@@ -104,6 +111,12 @@ static int on_release(struct zmk_behavior_binding *binding, struct zmk_behavior_
     const struct device *dev = zmk_behavior_get_binding(binding->behavior_dev);
     const struct poly_cfg *cfg = dev->config;
     if (cfg->control) return ZMK_BEHAVIOR_OPAQUE;
+    if (cfg->symbol) {
+        struct zmk_keycode_state_changed key =
+            zmk_keycode_state_changed_from_encoded(binding->param1, false, event.timestamp);
+        if (key.usage_page == KEYBOARD_PAGE && poly_symbol_release(&symbol_latch, key.keycode))
+            return ZMK_BEHAVIOR_OPAQUE;
+    }
     return raise_zmk_keycode_state_changed_from_encoded(binding->param1, false, event.timestamp);
 }
 
@@ -144,7 +157,7 @@ static const struct behavior_driver_api api = {
 #endif
 };
 #define INST(n) \
-    static const struct poly_cfg cfg_##n = {.control = DT_INST_PROP(n, control)}; \
+    static const struct poly_cfg cfg_##n = {.control = DT_INST_PROP(n, control), .symbol = DT_INST_PROP(n, symbol)}; \
     BEHAVIOR_DT_INST_DEFINE(n, NULL, NULL, NULL, &cfg_##n, POST_KERNEL, \
                             CONFIG_KERNEL_INIT_PRIORITY_DEFAULT, &api);
 DT_INST_FOREACH_STATUS_OKAY(INST)

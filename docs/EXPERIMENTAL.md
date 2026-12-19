@@ -2,20 +2,36 @@
 
 This branch integrates the prefix state and native output planner into ZMK 0.3. Main remains the unchanged recovery baseline. At boot and on endpoint/profile change, the composer defaults to OFF. No work-machine changes needed. Select a host's native Greek Polytonic layout before selecting its composer profile; ZMK cannot determine the input source. No automatic profile mapping yet.
 
-## Proposed physical controls
-All positions refer to the US QWERTY base labels; the symbol layer is left thumb (MO 2), and Fn is reached using both layer thumbs.
+## Base punctuation controls (no layer hold while typing)
 
-| Symbol layer physical key | Added function |
-| --- | --- |
-| L | Smooth |
-| ; | Rough |
-| M | Acute |
-| , | Grave |
-| . | Circumflex |
-| / | Iota subscript |
-| Enter | Diaeresis |
+The preferred input uses the existing right-hand punctuation positions and left Shift.
+These are physical US QWERTY labels; no Greek letter positions have changed.
 
-Fn+I = OFF; Fn+P = Apple; Fn+apostrophe = Windows. These were previously disabled positions. The ordinary semicolon is still the native stress key and all existing non-empty bindings retain their functions. Use the dedicated acute for combinations, not the native semicolon. Marks can be selected in any order, repeated to toggle off, or replaced by another mark of the same group. Release Symbol then type the vowel. Shift can follow the marks. Pending state expires after five seconds and is cleared by most non-letter input and device changes. Physical uppercase, rollover, fast BLE reports and studio persistence are unverified. Sensor and special non-key behaviors are not all covered by cancellation yet. Do not rely on this branch for work until device tests pass.
+| Physical key | No Shift (profile active) | With Shift (profile active) |
+| --- | --- | --- |
+| ; | Acute (ordinary tonos position) | Diaeresis |
+| ' | Smooth breathing | Rough breathing |
+| , | Native comma | Grave |
+| . | Native period | Circumflex |
+| / | Native slash-position behavior | Iota subscript |
+
+Fn means holding **both existing layer thumb keys** simultaneously, not a separate button.
+Fn+I = OFF; Fn+P = Apple; Fn+apostrophe = Windows. These were previously disabled positions.
+If OFF, all base punctuation and modifier chords pass through unchanged. If a
+non-Shift modifier is held, the punctuation is not intercepted. Normal Greek on
+a personal native polytonic layout still uses the ordinary acute position.
+In active polytonic mode some native shifted punctuation is intentionally
+repurposed. Keep the existing symbol-layer mark keys as alternative controls,
+not a requirement. Host-native punctuation behavior still needs device testing.
+
+Type individual marks in any order, then the vowel. Release Shift before a
+lowercase vowel. Repeat a mark to toggle it off or press another of the same
+class to replace it. The composer tracks swallowed key presses through their
+matching release even if Shift or the profile changes in between. Pending state
+expires after five seconds and is cleared by most non-letter input and device
+changes. Caps Lock is not tracked; use Shift for capitals during validation.
+Physical uppercase, rollover, fast BLE reports and studio persistence are
+unverified. Do not rely on this branch for work until device tests pass.
 
 Apple reference is macOS, not independently verified on iPadOS/iOS; Windows table is documented native Greek Polytonic (KBDHEPT). Validate both on a real host before merging, including diaeresis combinations and uppercase. If iPadOS lacks an equivalent layout, native HID cannot generate arbitrary Greek Unicode on its own.
 
@@ -27,4 +43,16 @@ Sources:
 - https://www.kbdlayout.info/KBDHEPT/
 - https://github.com/zmkfirmware/zmk/tree/v0.3/app/src/behaviors
 
-CI compiles the portable tests and the firmware separately. No physical tests have been run.
+CI compiles the portable tests and the firmware separately. The portable
+Windows planner is checked against the Unicode precomposed Greek repertoire,
+then against the native Windows keyboard API on a Windows runner. The latter is
+not a USB/BLE or application integration test. No physical tests have been run.
+
+Layout design references:
+- https://www.homermultitext.org/editors/docs/vm/greek/
+- https://help.keyman.com/keyboard/greek_polytonic_plus/2.0/greek_polytonic_plus
+- https://github.com/manna-harbour/miryoku/blob/master/docs/reference/readme.org
+- https://rsi.deas.harvard.edu/preventing.html
+- https://kbdlayout.info/KBDHEPT/shiftstates
+- https://brianwdavidson.com/2017/06/16/greek-polytonic-on-ios/ (historical iOS report, not a current guarantee)
+

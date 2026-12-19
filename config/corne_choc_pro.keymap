@@ -30,8 +30,8 @@
             //                    | ALT | LWR | CTR |               | SPA | RSE  | GUI |
             bindings = <
                 &polykey TAB   &polykey Q &polykey W &polykey E &polykey R &polykey T &none &none &polykey Y &polykey U  &polykey I     &polykey O   &polykey P    &polykey BSPC
-                &polykey ESC &polykey A &polykey S &polykey D &polykey F &polykey G &none   &none &polykey H &polykey J  &polykey K     &polykey L   &polykey SEMI &polykey SQT
-                &polykey LSHFT &polykey Z &polykey X &polykey C &polykey V &polykey B                     &polykey N &polykey M  &polykey COMMA &polykey DOT &polykey FSLH &polykey RET
+                &polykey ESC &polykey A &polykey S &polykey D &polykey F &polykey G &none   &none &polykey H &polykey J  &polykey K     &polykey L   &polysym SEMI &polysym SQT
+                &polykey LSHFT &polykey Z &polykey X &polykey C &polykey V &polykey B                     &polykey N &polykey M  &polysym COMMA &polysym DOT &polysym FSLH &polykey RET
                                       &polykey LALT &mo 2 &polykey LCTRL              &polykey SPACE &mo 1 &polykey RGUI
             >;
             sensor-bindings = <&inc_dec_kp C_VOL_DN C_VOL_UP &inc_dec_kp PG_UP PG_DN &inc_dec_kp C_PREV C_NEXT &inc_dec_kp C_BRI_DN C_BRI_UP>;

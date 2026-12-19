@@ -4,3 +4,5 @@ include: one_param.yaml
 properties:
   control:
     type: boolean
+  symbol:
+    type: boolean

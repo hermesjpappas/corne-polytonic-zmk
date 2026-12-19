@@ -49,6 +49,12 @@ static inline struct poly_output poly_commit(struct poly_state *s, char key, boo
     if ((marks & POLY_CIRC) && (key == 'e' || key == 'o')) valid = false;
     if ((marks & POLY_DIA) && key != 'i' && key != 'y') valid = false;
     if ((marks & POLY_SUB) && key != 'a' && key != 'h' && key != 'v') valid = false;
+    /* Do not emit unsupported precomposed capitals or diaeresis+subscript. */
+    if (upper && key == 'y' && (marks & POLY_SMOOTH)) valid = false;
+    if (upper && (marks & POLY_CIRC) && !(marks & (POLY_SMOOTH | POLY_ROUGH))) valid = false;
+    if (upper && (marks & POLY_DIA) && (marks & (POLY_ACUTE | POLY_GRAVE | POLY_CIRC))) valid = false;
+    if (upper && (marks & POLY_SUB) && (marks & (POLY_ACUTE | POLY_GRAVE | POLY_CIRC)) &&
+        !(marks & (POLY_SMOOTH | POLY_ROUGH))) valid = false;
     return (struct poly_output){valid ? POLY_COMPOSE : POLY_REJECT, valid ? marks : 0};
 }
 #endif

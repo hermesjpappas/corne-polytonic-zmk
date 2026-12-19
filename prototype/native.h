@@ -5,8 +5,46 @@
 /* USB HID keyboard page usage IDs and modifier bits, independent of ZMK. */
 enum { PN_Q=0x14, PN_W=0x1a, PN_MINUS=0x2d, PN_EQUAL=0x2e,
        PN_LB=0x2f, PN_RB=0x30, PN_BS=0x31, PN_SEMI=0x33,
-       PN_QUOTE=0x34, PN_GRAVE=0x35, PN_SLASH=0x38,
+       PN_QUOTE=0x34, PN_GRAVE=0x35, PN_COMMA=0x36, PN_DOT=0x37, PN_SLASH=0x38,
        PN_SHIFT=0x02, PN_ALTGR=0x40 };
+#define POLY_SHIFT_MODS 0x22u
+struct poly_symbol_latch { uint8_t swallowed; };
+static inline uint8_t poly_symbol_bit(unsigned usage) {
+    switch (usage) {
+    case PN_SEMI: return 1u;
+    case PN_QUOTE: return 2u;
+    case PN_COMMA: return 4u;
+    case PN_DOT: return 8u;
+    case PN_SLASH: return 16u;
+    default: return 0;
+    }
+}
+static inline enum poly_mark poly_symbol_mark(unsigned usage, unsigned mods) {
+    if (mods & ~POLY_SHIFT_MODS) return 0;
+    bool shift = (mods & POLY_SHIFT_MODS) != 0;
+    switch (usage) {
+    case PN_SEMI: return shift ? POLY_DIA : POLY_ACUTE;
+    case PN_QUOTE: return shift ? POLY_ROUGH : POLY_SMOOTH;
+    case PN_COMMA: return shift ? POLY_GRAVE : 0;
+    case PN_DOT: return shift ? POLY_CIRC : 0;
+    case PN_SLASH: return shift ? POLY_SUB : 0;
+    default: return 0;
+    }
+}
+/* Record the physical down event, not the current mode/modifiers at release. */
+static inline bool poly_symbol_press(struct poly_symbol_latch *latch,
+        struct poly_state *s, unsigned usage, unsigned mods) {
+    enum poly_mark mark = poly_symbol_mark(usage, mods);
+    if (!mark || !poly_mark_key(s, mark)) return false;
+    latch->swallowed |= poly_symbol_bit(usage);
+    return true;
+}
+static inline bool poly_symbol_release(struct poly_symbol_latch *latch, unsigned usage) {
+    uint8_t bit = poly_symbol_bit(usage);
+    bool was_swallowed = (latch->swallowed & bit) != 0;
+    latch->swallowed &= (uint8_t)~bit;
+    return was_swallowed;
+}
 struct poly_stroke { uint8_t usage, mods; };
 struct poly_plan { uint8_t count; struct poly_stroke keys[3]; };
 static inline void poly_add(struct poly_plan *p, uint8_t usage, uint8_t mods) {

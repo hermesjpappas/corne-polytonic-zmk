@@ -10,3 +10,22 @@ jobs:
           /tmp/test_compose
           cc -std=c99 -Wall -Wextra -Werror -pedantic prototype/test_native.c -o /tmp/test_native
           /tmp/test_native
+
+          cc -std=c99 -Wall -Wextra -Werror -pedantic prototype/test_symbols.c -o /tmp/test_symbols
+          /tmp/test_symbols
+          cc -std=c99 -Wall -Wextra -Werror -pedantic prototype/dump_windows.c -o /tmp/dump_windows
+          /tmp/dump_windows > windows-plans.csv
+          python3 prototype/verify_windows.py windows-plans.csv --coverage-only
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-plans
+          path: windows-plans.csv
+  native-windows:
+    needs: portable
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-plans
+      - run: python prototype/verify_windows.py windows-plans.csv
