@@ -3,7 +3,7 @@
 #include "compose.h"
 
 /* USB HID keyboard page usage IDs and modifier bits, independent of ZMK. */
-enum { PN_Q=0x14, PN_W=0x1a, PN_MINUS=0x2d, PN_EQUAL=0x2e,
+enum { PN_Q=0x14, PN_W=0x1a, PN_BACKSPACE=0x2a, PN_MINUS=0x2d, PN_EQUAL=0x2e,
        PN_LB=0x2f, PN_RB=0x30, PN_BS=0x31, PN_SEMI=0x33,
        PN_QUOTE=0x34, PN_GRAVE=0x35, PN_COMMA=0x36, PN_DOT=0x37, PN_SLASH=0x38,
        PN_SHIFT=0x02, PN_ALTGR=0x40 };
@@ -16,6 +16,7 @@ static inline uint8_t poly_symbol_bit(unsigned usage) {
     case PN_COMMA: return 4u;
     case PN_DOT: return 8u;
     case PN_SLASH: return 16u;
+    case PN_BACKSPACE: return 32u;
     default: return 0;
     }
 }
@@ -36,6 +37,16 @@ static inline bool poly_symbol_press(struct poly_symbol_latch *latch,
         struct poly_state *s, unsigned usage, unsigned mods) {
     enum poly_mark mark = poly_symbol_mark(usage, mods);
     if (!mark || !poly_mark_key(s, mark)) return false;
+    latch->swallowed |= poly_symbol_bit(usage);
+    return true;
+}
+/* Backspace cancels a buffered mark without deleting prior text. Physical
+ * release must be swallowed even if the profile or pending state changed. */
+static inline bool poly_cancel_backspace(struct poly_symbol_latch *latch,
+        struct poly_state *s, unsigned usage, unsigned mods) {
+    if (usage != PN_BACKSPACE || (mods & ~POLY_SHIFT_MODS) ||
+        s->profile == POLY_PASSTHROUGH || !s->pending) return false;
+    poly_cancel(s);
     latch->swallowed |= poly_symbol_bit(usage);
     return true;
 }

@@ -5,6 +5,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - run: |
           cc -std=c99 -Wall -Wextra -Werror -pedantic prototype/test_compose.c -o /tmp/test_compose
           /tmp/test_compose
@@ -13,6 +15,12 @@ jobs:
 
           cc -std=c99 -Wall -Wextra -Werror -pedantic prototype/test_symbols.c -o /tmp/test_symbols
           /tmp/test_symbols
+          cc -std=c99 -Wall -Wextra -Werror -pedantic prototype/test_profiles.c -o /tmp/test_profiles
+          /tmp/test_profiles
+          cc -std=c99 -Wall -Wextra -Werror -pedantic prototype/test_driver.c -o /tmp/test_driver
+          /tmp/test_driver
+          git show 5c447d2d4de95b34e020ed1856d0d6fb74e4f536:config/corne_choc_pro.keymap > /tmp/recovery.keymap
+          python3 prototype/test_keymap.py /tmp/recovery.keymap config/corne_choc_pro.keymap
           cc -std=c99 -Wall -Wextra -Werror -pedantic prototype/dump_windows.c -o /tmp/dump_windows
           /tmp/dump_windows > windows-plans.csv
           python3 prototype/verify_windows.py windows-plans.csv --coverage-only
