@@ -15,17 +15,17 @@ int main(void) {
     poly_peer_remember(&slots[1],true,b,POLY_APPLE);
     poly_route_sync(&s,&previous,&device_a,poly_peer_lookup(&slots[0],true,a),false);
     assert(s.profile == POLY_APPLE);
-    assert(poly_mark_key(&s,POLY_ACUTE));
+    assert(poly_buffer_add(&s, POLY_ACUTE, 0));
     poly_route_sync(&s,&previous,&device_a,POLY_APPLE,false);
     assert(s.pending == POLY_ACUTE);
     poly_route_sync(&s,&previous,&device_b,poly_peer_lookup(&slots[1],true,b),false);
     assert(!s.pending && s.profile == POLY_APPLE); /* same OS, different host */
-    assert(poly_mark_key(&s,POLY_GRAVE));
+    assert(poly_buffer_add(&s, POLY_GRAVE, 0));
     poly_route_sync(&s,&previous,&work,poly_peer_lookup(&slots[2],true,c),false);
     assert(!s.pending && s.profile == POLY_PASSTHROUGH);
     poly_route_sync(&s,&previous,&device_a,poly_peer_lookup(&slots[0],true,a),false);
     assert(s.profile == POLY_APPLE);
-    assert(poly_mark_key(&s,POLY_ACUTE));
+    assert(poly_buffer_add(&s, POLY_ACUTE, 0));
     poly_route_sync(&s,&previous,&disconnected,POLY_PASSTHROUGH,true);
     assert(!s.pending && s.profile == POLY_PASSTHROUGH);
     poly_route_sync(&s,&previous,&device_a,poly_peer_lookup(&slots[0],true,a),false);
@@ -44,7 +44,7 @@ int main(void) {
     poly_route_sync(&s,&previous,&usb,POLY_PASSTHROUGH,true);
     assert(s.profile == POLY_PASSTHROUGH);
     poly_select(&s,POLY_WINDOWS); /* USB manual mode only */
-    assert(poly_mark_key(&s,POLY_ACUTE));
+    assert(poly_buffer_add(&s, POLY_ACUTE, 0));
     poly_route_sync(&s,&previous,&usb,s.profile,false);
     assert(s.pending == POLY_ACUTE);
     poly_route_sync(&s,&previous,&usb,POLY_PASSTHROUGH,true);

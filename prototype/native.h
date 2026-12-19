@@ -3,7 +3,7 @@
 #include "compose.h"
 
 /* USB HID keyboard page usage IDs and modifier bits, independent of ZMK. */
-enum { PN_Q=0x14, PN_W=0x1a, PN_BACKSPACE=0x2a, PN_MINUS=0x2d, PN_EQUAL=0x2e,
+enum { PN_Q=0x14, PN_W=0x1a, PN_SPACE=0x2c, PN_BACKSPACE=0x2a, PN_MINUS=0x2d, PN_EQUAL=0x2e,
        PN_LB=0x2f, PN_RB=0x30, PN_BS=0x31, PN_SEMI=0x33,
        PN_QUOTE=0x34, PN_GRAVE=0x35, PN_COMMA=0x36, PN_DOT=0x37, PN_SLASH=0x38,
        PN_SHIFT=0x02, PN_ALTGR=0x40 };
@@ -25,10 +25,10 @@ static inline enum poly_mark poly_symbol_mark(unsigned usage, unsigned mods) {
     bool shift = (mods & POLY_SHIFT_MODS) != 0;
     switch (usage) {
     case PN_SEMI: return shift ? POLY_DIA : POLY_ACUTE;
-    case PN_QUOTE: return shift ? POLY_ROUGH : POLY_SMOOTH;
-    case PN_COMMA: return shift ? POLY_GRAVE : 0;
-    case PN_DOT: return shift ? POLY_CIRC : 0;
-    case PN_SLASH: return shift ? POLY_SUB : 0;
+    case PN_QUOTE: return shift ? 0 : POLY_GRAVE;
+    case PN_COMMA: return shift ? 0 : POLY_SMOOTH;
+    case PN_DOT: return shift ? 0 : POLY_ROUGH;
+    case PN_SLASH: return shift ? POLY_SUB : POLY_CIRC;
     default: return 0;
     }
 }
@@ -36,7 +36,7 @@ static inline enum poly_mark poly_symbol_mark(unsigned usage, unsigned mods) {
 static inline bool poly_symbol_press(struct poly_symbol_latch *latch,
         struct poly_state *s, unsigned usage, unsigned mods) {
     enum poly_mark mark = poly_symbol_mark(usage, mods);
-    if (!mark || !poly_mark_key(s, mark)) return false;
+    if (!mark || !poly_buffer_add(s, mark, (mods & POLY_SHIFT_MODS) ? 0 : (uint8_t)usage)) return false;
     latch->swallowed |= poly_symbol_bit(usage);
     return true;
 }
@@ -46,7 +46,7 @@ static inline bool poly_cancel_backspace(struct poly_symbol_latch *latch,
         struct poly_state *s, unsigned usage, unsigned mods) {
     if (usage != PN_BACKSPACE || (mods & ~POLY_SHIFT_MODS) ||
         s->profile == POLY_PASSTHROUGH || !s->pending) return false;
-    poly_cancel(s);
+    if (!poly_buffer_pop(s)) poly_cancel(s);
     latch->swallowed |= poly_symbol_bit(usage);
     return true;
 }
@@ -60,6 +60,23 @@ struct poly_stroke { uint8_t usage, mods; };
 struct poly_plan { uint8_t count; struct poly_stroke keys[3]; };
 static inline void poly_add(struct poly_plan *p, uint8_t usage, uint8_t mods) {
     if (p->count < 3) p->keys[p->count++] = (struct poly_stroke){usage, mods};
+}
+/* Literal output, not raw physical dead keys. Verified against the native
+ * macOS and Windows polytonic layout APIs. iPadOS still needs physical tests.
+ * Windows consumes the synthetic Space to resolve its punctuation dead keys;
+ * the user's subsequent real Space remains a separate event. */
+static inline struct poly_plan poly_literal_plan(enum poly_profile profile, uint8_t usage) {
+    struct poly_plan p = {0};
+    if (profile != POLY_APPLE && profile != POLY_WINDOWS) return p;
+    if (usage == PN_COMMA || usage == PN_DOT) poly_add(&p, usage, 0);
+    else if (usage == PN_SEMI || usage == PN_QUOTE || usage == PN_SLASH) {
+        if (profile == POLY_APPLE) poly_add(&p, usage, PN_ALTGR);
+        else {
+            poly_add(&p, usage == PN_SEMI ? PN_Q : usage, 0);
+            poly_add(&p, PN_SPACE, 0);
+        }
+    }
+    return p;
 }
 static inline struct poly_plan poly_native_plan(enum poly_profile profile, uint8_t marks) {
     struct poly_plan p = {0};

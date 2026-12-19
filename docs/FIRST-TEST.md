@@ -40,30 +40,49 @@ RAM during the current keyboard session; new identities and reboot default
 to OFF, and OFF forgets the current host's choice. Do not use Apple/Windows
 mode with an English/Japanese/monotonic host layout; switch OFF first.
 
-With Shift released, the semicolon is acute and apostrophe is smooth.
-Shift+apostrophe is rough, Shift+comma grave, Shift+period circumflex,
-Shift+slash subscript, Shift+semicolon diaeresis. Release Shift before the
-vowel unless a capital is intended. The original symbol-layer aliases remain.
+### Shift-free pilot (second experimental build)
+Use physical QWERTY labels: semicolon = acute; apostrophe = grave; comma =
+smooth; period = rough; slash = circumflex. Only Shift+slash (subscript)
+and Shift+semicolon (diaeresis) require Shift. Release Shift before a lowercase
+vowel. Existing symbol-layer mark aliases remain available.
 
 | Type on the updated keyboard | Expected |
 | --- | --- |
 | ; then A | ά |
-| ' then A | ἀ |
-| Shift+' then A | ἁ |
-| Shift+, then A | ὰ |
-| Shift+. then A | ᾶ |
+| ' then A | ὰ |
+| , then A | ἀ |
+| . then A | ἁ |
+| / then A | ᾶ |
 | Shift+/ then A | ᾳ |
 | Shift+; then I | ϊ |
-| ' then ; then A (or reversed) | ἄ |
-| Shift+' then ; then Shift+/ then A | ᾅ |
-| ' then Shift+. then Shift+/ then V | ᾦ |
-| Shift+' then Shift+R | Ῥ |
+| , then ; then A (or reversed) | ἄ |
+| . then ; then Shift+/ then A | ᾅ |
+| , then / then Shift+/ then V | ᾦ |
+| . then Shift+R | Ῥ |
+| . then ; then Backspace then ' then A | ἃ |
 
-Backspace with pending marks should cancel the marks, not delete the previous
-letter. A second Backspace should delete normally. Repeated same mark toggles
-off; different marks in the same class replace one another. Waiting more
-than five seconds cancels marks. Tests must include slow and fast typing,
-ordinary letter overlap, uppercase via Shift, punctuation, and changing host.
+Backspace undoes one pending input at a time (including same-class replacement),
+then deletes normally when none remain. It does not erase previously typed
+letters while a mark is pending.
+
+Check each of the five punctuation keys followed by Space, a consonant, Enter,
+or a number: expect the literal punctuation followed by that key. Double-tap
+any unshifted punctuation key to emit one literal immediately, even before a
+vowel. For Windows the internal synthetic space resolves native dead keys but
+must not add an extra visible space. For Apple the literal plans use native
+Option combinations, verified on macOS, not independently on iPadOS.
+
+Single punctuation is buffered until the next key; after five seconds, the next
+non-Backspace key replays the buffered literal punctuation instead of composing.
+To finish a line or message with immediate punctuation, double-tap. There is no
+asynchronous timer that can inject punctuation into a different focused app.
+Explicit Shift or symbol-layer marks have no literal fallback, while unshifted
+punctuation is replayed in order for incompatible vowels/nonletters. Switching
+modes/endpoints discards pending input for isolation, so resolve it beforehand.
+The buffer is bounded to eight inputs; overflow flushes literal punctuation.
+Rollover can cause literal punctuation rather than composition, and conflicting
+already-held synthetic keys may prevent their output. Test slow and fast separately.
+
 The Apple desktop U+1F6A limitation is documented in EXPERIMENTAL.md.
 
 ## 4. Basic pass-through and switching

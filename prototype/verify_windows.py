@@ -11,7 +11,7 @@ MARKS = [(8, "\u0313"), (16, "\u0314"), (32, "\u0308"),
          (1, "\u0301"), (2, "\u0300"), (4, "\u0342"), (64, "\u0345")]
 OEM = {0x14: ord("Q"), 0x1a: ord("W"), 0x2d: 0xbd, 0x2e: 0xbb,
        0x2f: 0xdb, 0x30: 0xdd, 0x31: 0xdc, 0x33: 0xba, 0x34: 0xde,
-       0x35: 0xc0, 0x36: 0xbc, 0x37: 0xbe, 0x38: 0xbf}
+       0x2c: 0x20, 0x35: 0xc0, 0x36: 0xbc, 0x37: 0xbe, 0x38: 0xbf}
 
 def expectations():
     """Find canonical precomposed Greek characters independently of composer rules."""
@@ -95,6 +95,24 @@ def main():
             if actual in ("'", "/", ";", ";", ",", "."):
                 print(f"LITERAL WINDOWS U+{ord(actual):04x} HID={usage:02x} mods={mods:02x} space={int(space)}")
     clear(poly)
+    literals = {}
+    with open("literal-plans.csv", newline="", encoding="utf-8") as f:
+        for row in csv.DictReader(f):
+            literals.setdefault(int(row["literal"]), []).append(
+                (int(row["step"]), int(row["usage"]), int(row["mods"])))
+    expected_literals = {0x33:";",0x34:"'",0x36:",",0x37:".",0x38:"/"}
+    assert literals.keys() == expected_literals.keys()
+    for literal, strokes in literals.items():
+        clear(poly)
+        actual = ""
+        for _, usage, mods in sorted(strokes):
+            n, out = key(poly, OEM[usage], mods)
+            if n > 0:
+                actual += out
+        assert actual == expected_literals[literal], (literal, actual)
+        # No extra dead-key state may leak into the user's next real space.
+        assert key(poly, 0x20)[1] == " "
+    print("Five actual Windows literal punctuation plans passed")
     errors = []
     for case, (usage, mods) in sorted(planned.items()):
         char, upper, mark = case

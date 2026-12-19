@@ -135,18 +135,55 @@ static bool ordinary_key_held(void) {
     return false;
 }
 
-static void expire(void) {
-    if (state.pending && k_uptime_get() - last_mark > MAX_PENDING_MS) poly_cancel(&state);
+/* Synthetic strokes are delivered before the following physical key. Mask
+ * explicit modifiers; implicit modifiers on the plan are still emitted.
+ * Never release a key that is already physically held. */
+static bool can_emit_plan(struct poly_plan plan) {
+    for (unsigned i = 0; i < plan.count; ++i)
+        if (zmk_hid_keyboard_is_pressed(plan.keys[i].usage)) return false;
+    return plan.count != 0;
 }
-
-static int handle_control(uint32_t command) {
+static void emit_plan(struct poly_plan plan, int64_t timestamp) {
+    if (!can_emit_plan(plan)) return;
+    zmk_hid_masked_modifiers_set(0xff);
+    for (unsigned i = 0; i < plan.count; ++i) {
+        struct zmk_keycode_state_changed stroke = {
+            .usage_page = KEYBOARD_PAGE, .keycode = plan.keys[i].usage,
+            .implicit_modifiers = plan.keys[i].mods, .state = true,
+            .timestamp = timestamp
+        };
+        raise_zmk_keycode_state_changed(stroke);
+        stroke.state = false;
+        raise_zmk_keycode_state_changed(stroke);
+    }
+    zmk_hid_masked_modifiers_clear();
+}
+static void flush_literals(const struct poly_state *buffer, int64_t timestamp) {
+    for (unsigned i = 0; i < buffer->count; ++i)
+        if (buffer->history[i].literal)
+            emit_plan(poly_literal_plan(buffer->profile, buffer->history[i].literal), timestamp);
+}
+static void flush_pending(int64_t timestamp) {
+    struct poly_state buffer = state;
+    poly_cancel(&state);
+    flush_literals(&buffer, timestamp);
+}
+/* Resolve an expired buffer on the next key event, not from a timer thread:
+ * never inject hidden punctuation later into a different app or endpoint. */
+static void expire(int64_t timestamp) {
+    if (state.pending && k_uptime_get() - last_mark > MAX_PENDING_MS) flush_pending(timestamp);
+}
+static int handle_control(uint32_t command, int64_t timestamp) {
     if (command >= PT_OFF && command <= PT_WINDOWS) {
         select_mode((enum poly_profile)(command - PT_OFF));
         return ZMK_BEHAVIOR_OPAQUE;
     }
-    expire();
-    if (zmk_hid_get_explicit_mods() & ~SHIFT_BITS) poly_cancel(&state);
-    else if (poly_mark_key(&state, (enum poly_mark)command)) last_mark = k_uptime_get();
+    expire(timestamp);
+    if (zmk_hid_get_explicit_mods() & ~SHIFT_BITS) flush_pending(timestamp);
+    else {
+        if (state.count == POLY_HISTORY_MAX) flush_pending(timestamp);
+        if (poly_buffer_add(&state, (enum poly_mark)command, 0)) last_mark = k_uptime_get();
+    }
     return ZMK_BEHAVIOR_OPAQUE;
 }
 
@@ -155,18 +192,35 @@ static int on_press(struct zmk_behavior_binding *binding, struct zmk_behavior_bi
     const struct poly_cfg *cfg = dev->config;
     uint32_t encoded = binding->param1;
     refresh_route(false);
-    if (cfg->control) return handle_control(encoded);
-    expire();
+    if (cfg->control) return handle_control(encoded, event.timestamp);
     struct zmk_keycode_state_changed key =
         zmk_keycode_state_changed_from_encoded(encoded, true, event.timestamp);
     if (key.usage_page == KEYBOARD_PAGE && !key.implicit_modifiers && !key.explicit_modifiers &&
-        poly_cancel_backspace(&symbol_latch, &state, key.keycode, zmk_hid_get_explicit_mods()))
-        return ZMK_BEHAVIOR_OPAQUE;
-    if (cfg->symbol && key.usage_page == KEYBOARD_PAGE &&
-        !key.implicit_modifiers && !key.explicit_modifiers &&
-        poly_symbol_press(&symbol_latch, &state, key.keycode, zmk_hid_get_explicit_mods())) {
+        poly_cancel_backspace(&symbol_latch, &state, key.keycode, zmk_hid_get_explicit_mods())) {
         last_mark = k_uptime_get();
         return ZMK_BEHAVIOR_OPAQUE;
+    }
+    expire(event.timestamp);
+    if (cfg->symbol && key.usage_page == KEYBOARD_PAGE &&
+        !key.implicit_modifiers && !key.explicit_modifiers &&
+        state.profile != POLY_PASSTHROUGH) {
+        uint8_t mods = zmk_hid_get_explicit_mods();
+        enum poly_mark mark = poly_symbol_mark(key.keycode, mods);
+        if (mark) {
+            uint8_t literal = (mods & SHIFT_BITS) ? 0 : key.keycode;
+            if (poly_double_literal(&state, literal)) {
+                /* The first press is already buffered. Emit it once, not
+                 * twice, and swallow the matching physical release. */
+                flush_pending(event.timestamp);
+                symbol_latch.swallowed |= poly_symbol_bit(key.keycode);
+                return ZMK_BEHAVIOR_OPAQUE;
+            }
+            if (state.count == POLY_HISTORY_MAX) flush_pending(event.timestamp);
+            if (poly_symbol_press(&symbol_latch, &state, key.keycode, mods)) {
+                last_mark = k_uptime_get();
+                return ZMK_BEHAVIOR_OPAQUE;
+            }
+        }
     }
     if (!state.pending || state.profile == POLY_PASSTHROUGH)
         return raise_zmk_keycode_state_changed(key);
@@ -178,29 +232,17 @@ static int on_press(struct zmk_behavior_binding *binding, struct zmk_behavior_bi
     if (key.usage_page != KEYBOARD_PAGE || key.keycode < 4 || key.keycode > 29 ||
         key.implicit_modifiers || key.explicit_modifiers || (mods & ~SHIFT_BITS) ||
         ordinary_key_held()) {
-        poly_cancel(&state);
+        flush_pending(event.timestamp);
         return raise_zmk_keycode_state_changed(key);
     }
+    struct poly_state buffer = state;
     struct poly_output out = poly_commit(&state, 'a' + key.keycode - 4, (mods & SHIFT_BITS) != 0);
-    if (out.result != POLY_COMPOSE) return raise_zmk_keycode_state_changed(key);
-    struct poly_plan plan = poly_native_plan(state.profile, out.marks);
-    if (!plan.count) return raise_zmk_keycode_state_changed(key);
-
-    /* Emit native prefix taps before the actual held letter; no text deletion.
-     * Mask physical Shift while emitting the dead keys, then restore it for the vowel.
-     * This synchronous prototype needs BLE/USB timing and rollover tests on real hardware. */
-    zmk_hid_masked_modifiers_set(SHIFT_BITS);
-    for (unsigned i = 0; i < plan.count; ++i) {
-        struct zmk_keycode_state_changed dead = {
-            .usage_page = KEYBOARD_PAGE, .keycode = plan.keys[i].usage,
-            .implicit_modifiers = plan.keys[i].mods, .state = true,
-            .timestamp = event.timestamp
-        };
-        raise_zmk_keycode_state_changed(dead);
-        dead.state = false;
-        raise_zmk_keycode_state_changed(dead);
+    struct poly_plan plan = poly_native_plan(buffer.profile, out.marks);
+    if (out.result != POLY_COMPOSE || !can_emit_plan(plan)) {
+        flush_literals(&buffer, event.timestamp);
+        return raise_zmk_keycode_state_changed(key);
     }
-    zmk_hid_masked_modifiers_clear();
+    emit_plan(plan, event.timestamp);
     return raise_zmk_keycode_state_changed(key);
 }
 

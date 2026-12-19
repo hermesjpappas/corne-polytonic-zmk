@@ -2,43 +2,49 @@
 
 This branch integrates the prefix state and native output planner into ZMK 0.3. Main remains the unchanged recovery baseline. At boot and on a new/unconfigured endpoint the composer defaults to OFF. No work-machine changes needed. Select a host's native Greek Polytonic layout before selecting its composer profile; ZMK cannot determine the input source. During a powered session, an explicit mode choice is remembered individually for each paired Bluetooth identity. Reconnecting to the same bond restores that choice; a new/changed/unpaired identity defaults to OFF. Assignments are kept in RAM only; reboot/flash clears them. USB always needs manual mode selection after connection changes. No OS, language or input-source guessing is attempted. If you change to English/Japanese or monotonic on an opted-in personal host, select OFF using Fn+I first; select the appropriate composer again when returning to polytonic.
 
-## Base punctuation controls (no layer hold while typing)
+## Base punctuation controls (shift-free revision)
 
-The preferred input uses the existing right-hand punctuation positions and left Shift.
-These are physical US QWERTY labels; no Greek letter positions have changed.
+Physical US QWERTY labels; no Greek letter, layer, Bluetooth, or media key
+positions have changed.
 
 | Physical key | No Shift (profile active) | With Shift (profile active) |
 | --- | --- | --- |
-| ; | Acute (ordinary tonos position) | Diaeresis |
-| ' | Smooth breathing | Rough breathing |
-| , | Native comma | Grave |
-| . | Native period | Circumflex |
-| / | Native slash-position behavior | Iota subscript |
+| ; | Acute | Diaeresis |
+| ' | Grave | Native shifted key |
+| , | Smooth breathing | Native shifted key |
+| . | Rough breathing | Native shifted key |
+| / | Circumflex | Iota subscript |
 
-Fn means holding **both existing layer thumb keys** simultaneously, not a separate button.
-Fn+I = OFF; Fn+P = Apple; Fn+apostrophe = Windows. These were previously disabled positions.
-If OFF, all base punctuation and modifier chords pass through unchanged. If a
-non-Shift modifier is held, the punctuation is not intercepted. Normal Greek on
-a personal native polytonic layout still uses the ordinary acute position.
-In active polytonic mode some native shifted punctuation is intentionally
-repurposed. Keep the existing symbol-layer mark keys as alternative controls,
-not a requirement. Windows's native polytonic layout needs Q followed by Space for the Greek
-question mark (verified through the actual native API); Apple desktop uses Q
-alone. The composer does not rewrite these punctuation sequences. Shifted
-punctuation and typing rollover still need physical testing.
+Fn = both layer thumbs. Fn+I OFF, Fn+P Apple, Fn+apostrophe Windows.
+OFF passes ordinary keys and modifiers through unchanged. Non-Shift modifier
+chords pass through (pending literal punctuation is resolved before the chord).
+Keep symbol-layer aliases as explicit marks without literal fallback.
+Windows native Greek question mark uses Q + Space; Apple desktop uses Q alone.
 
-Type individual marks in any order, then the vowel. Release Shift before a
-lowercase vowel. Repeat a mark to toggle it off or press another of the same
-class to replace it. The composer tracks swallowed key presses through their
-matching release even if Shift or the profile changes in between. Pending state
-expires after five seconds and is cleared by most non-letter input and every
-endpoint/identity change, even when two hosts use the same OS. Press Backspace
-while marks are pending to cancel them without deleting previous text; a second
-Backspace behaves normally. Ctrl+Backspace and other non-Shift chords pass
-through. The driver deliberately sends an unaccented letter if an ordinary
-key is still held (rollover guard); check this during real-speed typing. Caps Lock is not tracked; use Shift for capitals during validation.
-Physical uppercase, rollover, fast BLE reports and studio persistence are
-unverified. Do not rely on this branch for work until device tests pass.
+In an active mode, a punctuation key waits for a following compatible vowel
+(or rho with valid breathing) and composes. Otherwise unshifted buffered
+punctuation is replayed in typed order before the following character.
+Double-tap the same unshifted punctuation key consecutively to emit it once
+immediately. A single punctuation key at end of text waits for further input;
+use a double-tap to finish. Explicit Shift/symbol-layer marks are mark-only.
+Different marks in the same class replace one another; Backspace removes the
+most recent pending input (restoring the earlier same-class mark if applicable).
+The first Backspace after the buffer empties deletes text normally.
+The eight-input history is bounded: if full, replay its literals before accepting
+a new mark. After five seconds, lazily flush literals on the next key rather
+than injecting text asynchronously into another focused app. Backspace still
+undoes buffered input if the buffer has not yet been resolved. Endpoint/mode
+changes discard pending input so it cannot leak across hosts.
+
+Literal output uses native plans, not raw HID dead keys:
+Apple Option+semicolon/apostrophe/slash (comma and period directly);
+Windows Q/apostrophe/slash + synthetic Space (comma and period directly).
+Native desktop APIs verify exact punctuation with no leftover dead-key state.
+Physical iPadOS and Bluetooth transport still need verification. The rollover
+guard falls back to literal punctuation instead of composition if another
+ordinary key is held; a synthetic stroke already physically held is skipped
+to avoid releasing that key. No claim of guaranteed output under rollover.
+Caps Lock is not tracked; use Shift for capitals during validation.
 
 Apple reference is macOS, not independently verified on iPadOS/iOS; Windows table is documented native Greek Polytonic (KBDHEPT). Validate both on a real host before merging, including diaeresis combinations and uppercase. If iPadOS lacks an equivalent layout, native HID cannot generate arbitrary Greek Unicode on its own.
 
@@ -62,7 +68,9 @@ and grave. The diagnostic explored 63 native dead-key states without finding
 a correct alternative. Apple profile deliberately rejects this one combination
 and sends the plain letter instead, pending mobile verification. The remaining
 208 Apple combinations must pass native CI; Windows retains all 209.
-No physical tests have been run. A mocked ZMK driver integration test exercises
+The user confirmed the original pilot flashed and basic keyboard operation, and
+confirmed three native iPadOS preflight sequences. The revised firmware itself
+has not been physically tested. A mocked ZMK driver integration test exercises
 the exact production press/release code, including event order, modifier
 restoration, routing, cancellation and timeout. This is not a USB/BLE
 transport or Zephyr scheduling test. The pinned recovery keymap comparison

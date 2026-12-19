@@ -11,28 +11,55 @@ enum poly_mark {
 };
 enum poly_profile { POLY_PASSTHROUGH, POLY_APPLE, POLY_WINDOWS };
 enum poly_result { POLY_PLAIN, POLY_COMPOSE, POLY_REJECT };
-struct poly_state { enum poly_profile profile; uint8_t pending; };
+/* A bounded history preserves typed punctuation for literal fallback and
+ * lets Backspace undo exactly one input, including same-class replacements. */
+#define POLY_HISTORY_MAX 8
+struct poly_entry { uint8_t mark, literal; };
+struct poly_state {
+    enum poly_profile profile;
+    uint8_t pending, count;
+    struct poly_entry history[POLY_HISTORY_MAX];
+};
 struct poly_output { enum poly_result result; uint8_t marks; };
 
-static inline void poly_cancel(struct poly_state *s) { s->pending = 0; }
+static inline void poly_cancel(struct poly_state *s) { s->pending = 0; s->count = 0; }
 static inline void poly_select(struct poly_state *s, enum poly_profile profile) {
     poly_cancel(s);
     s->profile = profile;
 }
-static inline bool poly_mark_key(struct poly_state *s, enum poly_mark mark) {
-    const uint8_t accent = POLY_ACUTE | POLY_GRAVE | POLY_CIRC;
-    const uint8_t top = POLY_SMOOTH | POLY_ROUGH | POLY_DIA;
-    uint8_t group;
-    if (s->profile == POLY_PASSTHROUGH) return false;
-    switch (mark) {
-    case POLY_ACUTE: case POLY_GRAVE: case POLY_CIRC: group = accent; break;
-    case POLY_SMOOTH: case POLY_ROUGH: case POLY_DIA: group = top; break;
-    case POLY_SUB: group = POLY_SUB; break;
-    default: return false;
+/* Production composition: last mark of each class wins. Preserve the full
+ * short input history so a failed composition can replay literal punctuation.
+ * A nonzero literal is a physical punctuation usage; explicit mark-only
+ * shortcuts have literal zero. */
+static inline uint8_t poly_group(uint8_t mark) {
+    if (mark & (POLY_ACUTE | POLY_GRAVE | POLY_CIRC))
+        return POLY_ACUTE | POLY_GRAVE | POLY_CIRC;
+    if (mark & (POLY_SMOOTH | POLY_ROUGH | POLY_DIA))
+        return POLY_SMOOTH | POLY_ROUGH | POLY_DIA;
+    return POLY_SUB;
+}
+static inline void poly_rebuild(struct poly_state *s) {
+    s->pending = 0;
+    for (unsigned i = 0; i < s->count; ++i) {
+        uint8_t mark = s->history[i].mark;
+        s->pending = (uint8_t)((s->pending & ~poly_group(mark)) | mark);
     }
-    if (s->pending & mark) s->pending &= (uint8_t)~mark;
-    else s->pending = (uint8_t)((s->pending & ~group) | mark);
+}
+static inline bool poly_buffer_add(struct poly_state *s, enum poly_mark mark, uint8_t literal) {
+    if (s->profile == POLY_PASSTHROUGH || !mark || mark > POLY_SUB ||
+        (mark & (mark - 1)) || s->count >= POLY_HISTORY_MAX) return false;
+    s->history[s->count++] = (struct poly_entry){mark, literal};
+    poly_rebuild(s);
     return true;
+}
+static inline bool poly_buffer_pop(struct poly_state *s) {
+    if (!s->count) return false;
+    --s->count;
+    poly_rebuild(s);
+    return true;
+}
+static inline bool poly_double_literal(const struct poly_state *s, uint8_t literal) {
+    return literal && s->count && s->history[s->count-1].literal == literal;
 }
 
 /* US physical letter positions in the native Greek layout. Shift is separate. */

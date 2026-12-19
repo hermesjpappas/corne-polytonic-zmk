@@ -17,6 +17,9 @@ static int vk_for_usage(unsigned usage) {
     case PN_GRAVE: return kVK_ANSI_Grave;
     case PN_BS: return kVK_ANSI_Backslash;
     case PN_SLASH: return kVK_ANSI_Slash;
+    case PN_COMMA: return kVK_ANSI_Comma;
+    case PN_DOT: return kVK_ANSI_Period;
+    case PN_SPACE: return kVK_Space;
     default: return -1;
     }
 }
@@ -166,6 +169,24 @@ int main(void) {
             out[0]==0x37e || out[0]==0x2c || out[0]==0x2e))
             fprintf(stderr,"LITERAL APPLE U+%04x HID=%02x mods=%02x space=%d\n",out[0],hid[i],mods[j],space);
     }
+    const unsigned literal_keys[] = {PN_SEMI,PN_QUOTE,PN_COMMA,PN_DOT,PN_SLASH};
+    const UniChar expected[] = {0x3b,0x27,0x2c,0x2e,0x2f};
+    for(unsigned i=0;i<5;i++){
+        struct poly_plan plan=poly_literal_plan(POLY_APPLE,literal_keys[i]);
+        UInt32 st=0; unsigned total=0; UniChar actual=0;
+        for(unsigned j=0;j<plan.count;j++){
+            UniChar out[32]={0}; UniCharCount n=0;
+            if(translate(layout,vk_for_usage(plan.keys[j].usage),plan.keys[j].mods,&st,out,&n)) return 4;
+            if(n) actual=out[0];
+            total+=n;
+        }
+        if(total!=1 || actual!=expected[i] || st){
+            fprintf(stderr,"Literal punctuation failed HID=%02x U+%04x n=%u state=%u\n",
+                literal_keys[i],actual,total,(unsigned)st);
+            return 5;
+        }
+    }
+    fputs("Five actual Apple literal punctuation plans passed\n",stderr);
     CFRelease(list);
     fprintf(stderr, "Translated %u planner cases on desktop macOS\n", count);
     return 0;

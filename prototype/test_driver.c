@@ -44,40 +44,88 @@ int main(void) {
         assert(fake_report_count==4); expect(1,syms[i],true,PN_SHIFT); expect(2,syms[i],false,PN_SHIFT);
     }
     tap("ctl",PT_APPLE); assert(state.profile==POLY_APPLE);
-    symbol(PN_QUOTE,true); symbol(PN_SEMI,false); symbol(PN_SLASH,true);
+    symbol(PN_DOT,false); symbol(PN_SEMI,false); symbol(PN_SLASH,true);
     clear_reports(); tap("key",4); /* ᾅ */
     assert(fake_report_count==8);
     expect(0,PN_QUOTE,true,PN_SHIFT); expect(1,PN_QUOTE,false,PN_SHIFT);
     expect(2,PN_SEMI,true,0); expect(3,PN_SEMI,false,0);
     expect(4,PN_LB,true,PN_SHIFT); expect(5,PN_LB,false,PN_SHIFT);
     expect(6,4,true,0); expect(7,4,false,0);
-    symbol(PN_QUOTE,false); symbol(PN_SEMI,false);
+    symbol(PN_COMMA,false); symbol(PN_SEMI,false);
     shift(true); clear_reports(); tap("key",4); /* Ἄ */
     assert(fake_report_count==6); expect(0,PN_QUOTE,true,0); expect(2,PN_SEMI,true,0);
     expect(4,4,true,PN_SHIFT); expect(5,4,false,PN_SHIFT); assert(!fake_mask);
     shift(false);
+    /* Undo only the most recent mark; replace accent without retyping breathing. */
+    symbol(PN_DOT,false); symbol(PN_SEMI,false);
+    clear_reports(); tap("key",PN_BACKSPACE);
+    assert(!fake_report_count && state.pending==POLY_ROUGH);
+    symbol(PN_QUOTE,false); tap("key",4);
+    assert(fake_report_count==6); expect(0,PN_QUOTE,true,PN_SHIFT);
+    expect(2,PN_RB,true,0); expect(4,4,true,0);
     symbol(PN_SEMI,false); clear_reports(); tap("key",PN_BACKSPACE);
     assert(!fake_report_count && !state.pending); tap("key",PN_BACKSPACE);
     assert(fake_report_count==2); expect(0,PN_BACKSPACE,true,0);
+    /* Timeout replays punctuation, not a dead key. */
     symbol(PN_SEMI,false); fake_clock+=5001;
-    clear_reports(); tap("key",4); assert(fake_report_count==2); expect(0,4,true,0);
+    clear_reports(); tap("key",4); assert(fake_report_count==4);
+    expect(0,PN_SEMI,true,PN_ALTGR); expect(2,4,true,0);
     symbol(PN_SEMI,false); press("key",0xe0); clear_reports(); tap("symbol",PN_SEMI);
     assert(fake_report_count==2); expect(0,PN_SEMI,true,1); release("key",0xe0);
-    symbol(PN_SEMI,false); clear_reports(); tap("key",5); /* consonant, invalid */
-    assert(fake_report_count==2); expect(0,5,true,0);
-    symbol(PN_SEMI,false); press("key",6); /* non-vowel already cancels */
-    symbol(PN_QUOTE,false); clear_reports(); tap("key",4); /* held-key safety: plain */
-    assert(fake_report_count==2); expect(0,4,true,0); release("key",6);
-    press("symbol",PN_QUOTE); assert(state.pending==POLY_SMOOTH);
+    /* Literal punctuation before consonant, space, Enter, and digits. */
+    for(unsigned i=0;i<5;i++){
+        const unsigned following[]={5,PN_SPACE,40,30};
+        for(unsigned j=0;j<4;j++){
+            clear_reports(); symbol(syms[i],false); tap("key",following[j]);
+            assert(fake_report_count==4);
+            expect(0,syms[i],true,(i==0||i==1||i==4)?PN_ALTGR:0);
+            expect(2,following[j],true,0);
+        }
+        /* Double tap produces one literal immediately, then plain vowel. */
+        clear_reports(); symbol(syms[i],false); symbol(syms[i],false);
+        assert(fake_report_count==2 && !state.pending);
+        expect(0,syms[i],true,(i==0||i==1||i==4)?PN_ALTGR:0);
+        tap("key",4); assert(fake_report_count==4); expect(2,4,true,0);
+    }
+    clear_reports(); symbol(PN_COMMA,false); symbol(PN_SEMI,false); symbol(PN_QUOTE,false);
+    tap("key",PN_BACKSPACE); assert(state.pending==(POLY_SMOOTH|POLY_ACUTE));
+    tap("key",4); assert(fake_report_count==6); expect(0,PN_QUOTE,true,0);
+    expect(2,PN_SEMI,true,0); expect(4,4,true,0);
+    clear_reports(); symbol(PN_SLASH,false); tap("key",8); /* epsilon cannot take circumflex */
+    assert(fake_report_count==4); expect(0,PN_SLASH,true,PN_ALTGR); expect(2,8,true,0);
+    clear_reports(); symbol(PN_DOT,false); fake_clock+=5001;
+    tap("key",PN_BACKSPACE); assert(!state.pending && !fake_report_count);
+    clear_reports(); symbol(PN_SEMI,false); tap("ctl",PT_OFF);
+    assert(!state.pending && !fake_report_count && state.profile==POLY_PASSTHROUGH);
+    tap("ctl",PT_APPLE);
+    clear_reports(); symbol(PN_DOT,false); symbol(PN_COMMA,false); tap("key",PN_SPACE);
+    assert(fake_report_count==6); expect(0,PN_DOT,true,0);
+    expect(2,PN_COMMA,true,0); expect(4,PN_SPACE,true,0);
+    clear_reports(); press("key",6); symbol(PN_COMMA,false); tap("key",4);
+    assert(fake_report_count==5); expect(1,PN_COMMA,true,0); expect(3,4,true,0);
+    release("key",6);
+    press("symbol",PN_COMMA); assert(state.pending==POLY_SMOOTH);
     switch_ble(2); assert(state.profile==POLY_PASSTHROUGH && !state.pending);
-    clear_reports(); release("symbol",PN_QUOTE); assert(!fake_report_count);
+    clear_reports(); release("symbol",PN_COMMA); assert(!fake_report_count);
     symbol(PN_SEMI,false); assert(fake_report_count==2); /* unknown work device */
     switch_ble(0); assert(state.profile==POLY_APPLE && !state.pending);
     symbol(PN_SEMI,false); switch_ble(1); assert(!state.pending && state.profile==POLY_PASSTHROUGH);
     tap("ctl",PT_WINDOWS); assert(state.profile==POLY_WINDOWS);
-    symbol(PN_QUOTE,true); symbol(PN_SEMI,false); symbol(PN_SLASH,true);
+    symbol(PN_DOT,false); symbol(PN_SEMI,false); symbol(PN_SLASH,true);
     clear_reports(); tap("key",4);
     assert(fake_report_count==4); expect(0,PN_SLASH,true,PN_SHIFT|PN_ALTGR); expect(2,4,true,0);
+    const unsigned windows_keys[]={PN_Q,PN_QUOTE,PN_COMMA,PN_DOT,PN_SLASH};
+    for(unsigned i=0;i<5;i++){
+        clear_reports(); symbol(syms[i],false); tap("key",PN_SPACE);
+        bool needs_space=(i==0||i==1||i==4);
+        assert(fake_report_count==(needs_space?6:4));
+        expect(0,windows_keys[i],true,0);
+        if(needs_space) expect(2,PN_SPACE,true,0);
+        expect(needs_space?4:2,PN_SPACE,true,0);
+        clear_reports(); symbol(syms[i],false); symbol(syms[i],false);
+        assert(fake_report_count==(needs_space?4:2) && !state.pending);
+        expect(0,windows_keys[i],true,0);
+    }
     switch_ble(0); assert(state.profile==POLY_APPLE);
     fake_slots[0].connected=false; ble_changed(NULL); assert(state.profile==POLY_PASSTHROUGH);
     fake_slots[0].connected=true; ble_changed(NULL); assert(state.profile==POLY_APPLE);

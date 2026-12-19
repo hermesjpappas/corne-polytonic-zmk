@@ -23,11 +23,14 @@ jobs:
           python3 prototype/test_keymap.py /tmp/recovery.keymap config/corne_choc_pro.keymap
           cc -std=c99 -Wall -Wextra -Werror -pedantic prototype/dump_windows.c -o /tmp/dump_windows
           /tmp/dump_windows > windows-plans.csv
+          /tmp/dump_windows --literals > literal-plans.csv
           python3 prototype/verify_windows.py windows-plans.csv --coverage-only
       - uses: actions/upload-artifact@v4
         with:
           name: windows-plans
-          path: windows-plans.csv
+          path: |
+            windows-plans.csv
+            literal-plans.csv
   native-windows:
     needs: portable
     runs-on: windows-latest
