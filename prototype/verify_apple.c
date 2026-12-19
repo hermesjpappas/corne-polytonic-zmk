@@ -150,6 +150,22 @@ int main(void) {
         }
         fputc('\n', stderr);
     }
+    /* Identify literal punctuation paths, independently of physical dead keys. */
+    const int vks[] = {kVK_ANSI_Q,kVK_ANSI_Semicolon,kVK_ANSI_Quote,kVK_ANSI_Comma,
+        kVK_ANSI_Period,kVK_ANSI_Slash,kVK_ANSI_Grave,kVK_ANSI_Backslash,kVK_ANSI_LeftBracket,
+        kVK_ANSI_RightBracket,kVK_ANSI_Minus,kVK_ANSI_Equal};
+    const unsigned hid[] = {PN_Q,PN_SEMI,PN_QUOTE,PN_COMMA,PN_DOT,PN_SLASH,PN_GRAVE,PN_BS,
+        PN_LB,PN_RB,PN_MINUS,PN_EQUAL};
+    const unsigned mods[] = {0,PN_SHIFT,PN_ALTGR,PN_SHIFT|PN_ALTGR};
+    for (unsigned i=0;i<sizeof(vks)/sizeof(vks[0]);i++) for(unsigned j=0;j<4;j++) {
+        UInt32 st=0; UniChar out[32]={0}; UniCharCount n=0;
+        if (translate(layout,vks[i],mods[j],&st,out,&n)) continue;
+        bool space=st!=0;
+        if (space && translate(layout,kVK_Space,0,&st,out,&n)) continue;
+        if(n==1 && !st && (out[0]==0x27 || out[0]==0x2f || out[0]==0x3b ||
+            out[0]==0x37e || out[0]==0x2c || out[0]==0x2e))
+            fprintf(stderr,"LITERAL APPLE U+%04x HID=%02x mods=%02x space=%d\n",out[0],hid[i],mods[j],space);
+    }
     CFRelease(list);
     fprintf(stderr, "Translated %u planner cases on desktop macOS\n", count);
     return 0;

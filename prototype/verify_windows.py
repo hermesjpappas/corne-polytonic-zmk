@@ -85,6 +85,16 @@ def main():
     assert ud.normalize("NFC", key(mono, ord("A"))[1]) == "ά"
     print("Native monotonic semicolon + alpha passed")
     poly = layout("00060408")
+    for usage, vk in OEM.items():
+        for mods in (0, 2, 0x40, 0x42):
+            clear(poly)
+            n, actual = key(poly, vk, mods)
+            space = n < 0
+            if space:
+                n, actual = key(poly, 0x20)
+            if actual in ("'", "/", ";", ";", ",", "."):
+                print(f"LITERAL WINDOWS U+{ord(actual):04x} HID={usage:02x} mods={mods:02x} space={int(space)}")
+    clear(poly)
     errors = []
     for case, (usage, mods) in sorted(planned.items()):
         char, upper, mark = case
