@@ -1,5 +1,7 @@
 # Experimental integration (do not flash yet)
 
+For V3 letter-first behavior see [LETTER-FIRST.md](LETTER-FIRST.md); the prefix examples below describe V2.
+
 This branch integrates the prefix state and native output planner into ZMK 0.3. Main remains the unchanged recovery baseline. At boot and on a new/unconfigured endpoint the composer defaults to OFF. No work-machine changes needed. Select a host's native Greek Polytonic layout before selecting its composer profile; ZMK cannot determine the input source. During a powered session, an explicit mode choice is remembered individually for each paired Bluetooth identity. Reconnecting to the same bond restores that choice; a new/changed/unpaired identity defaults to OFF. Assignments are kept in RAM only; reboot/flash clears them. USB always needs manual mode selection after connection changes. No OS, language or input-source guessing is attempted. If you change to English/Japanese or monotonic on an opted-in personal host, select OFF using Fn+I first; select the appropriate composer again when returning to polytonic.
 
 ## Base punctuation controls (shift-free revision)
